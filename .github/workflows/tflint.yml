@@ -1,0 +1,41 @@
+name: TFLint
+
+on:
+  workflow_call:
+    inputs:
+      working_directory:
+        description: Directory containing Terraform configuration.
+        required: false
+        type: string
+        default: .
+      tflint_version:
+        description: TFLint version accepted by setup-tflint.
+        required: false
+        type: string
+        default: latest
+
+permissions:
+  contents: read
+
+jobs:
+  tflint:
+    name: TFLint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up TFLint
+        uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: ${{ inputs.tflint_version }}
+
+      - name: Initialize TFLint
+        env:
+          TFLINT_DIRECTORY: ${{ inputs.working_directory }}
+        run: tflint --chdir="$TFLINT_DIRECTORY" --init
+
+      - name: Run TFLint
+        env:
+          TFLINT_DIRECTORY: ${{ inputs.working_directory }}
+        run: tflint --chdir="$TFLINT_DIRECTORY" --minimum-failure-severity=error

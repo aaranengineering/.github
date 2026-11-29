@@ -1,0 +1,24 @@
+name: Terraform Deploy
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "infra/**"
+      - "modules/**"
+
+permissions:
+  contents: read
+
+jobs:
+  terraform-deploy:
+    uses: aaranengineering/.github/.github/workflows/terraform-deploy.yml@main
+    with:
+      working_directory: infra
+      environment_name: production
+      github_owner: aaranengineering
+      github_app_id: ${{ vars.GH_APP_ID }}
+    secrets:
+      GITLAB_TF_TOKEN: ${{ secrets.GITLAB_TF_TOKEN }}
+      GH_APP_PRIVATE_KEY: ${{ secrets.GH_APP_PRIVATE_KEY }}

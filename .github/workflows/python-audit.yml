@@ -1,0 +1,58 @@
+name: Python Audit
+
+on:
+  workflow_call:
+    inputs:
+      python_version:
+        description: Python version to use.
+        required: false
+        type: string
+        default: "3.x"
+      source_directory:
+        description: Python source directory checked by Ruff and Bandit.
+        required: false
+        type: string
+        default: src
+      requirements_file:
+        description: Requirements file audited by pip-audit.
+        required: false
+        type: string
+        default: requirements.txt
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Python code and dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python_version }}
+
+      - name: Install audit tools and project dependencies
+        env:
+          REQUIREMENTS_FILE: ${{ inputs.requirements_file }}
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r "$REQUIREMENTS_FILE" bandit pip-audit ruff
+
+      - name: Run Ruff
+        env:
+          SOURCE_DIRECTORY: ${{ inputs.source_directory }}
+        run: ruff check "$SOURCE_DIRECTORY"
+
+      - name: Run Bandit
+        env:
+          SOURCE_DIRECTORY: ${{ inputs.source_directory }}
+        run: bandit -r "$SOURCE_DIRECTORY"
+
+      - name: Audit dependencies
+        env:
+          REQUIREMENTS_FILE: ${{ inputs.requirements_file }}
+        run: pip-audit -r "$REQUIREMENTS_FILE"

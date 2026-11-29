@@ -1,0 +1,169 @@
+name: Terraform Plan and Deploy
+
+on:
+  workflow_call:
+    inputs:
+      working_directory:
+        description: Directory containing the Terraform root module.
+        required: false
+        type: string
+        default: .
+      terraform_version:
+        description: Terraform version or version selector accepted by setup-terraform.
+        required: false
+        type: string
+        default: latest
+      environment_name:
+        description: Protected GitHub Actions environment used to approve deployment.
+        required: false
+        type: string
+        default: production
+      github_owner:
+        description: GitHub owner used to create an optional GitHub App token.
+        required: false
+        type: string
+        default: ""
+      github_app_id:
+        description: Optional GitHub App ID for Terraform GitHub provider access.
+        required: false
+        type: string
+        default: ""
+    secrets:
+      GITLAB_TF_TOKEN:
+        description: Optional password for a GitLab HTTP Terraform backend.
+        required: false
+      GH_APP_PRIVATE_KEY:
+        description: Optional GitHub App private key; required when github_app_id is set.
+        required: false
+
+concurrency:
+  group: terraform-deploy-${{ github.repository }}-${{ inputs.environment_name }}
+  cancel-in-progress: false
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "0"
+
+jobs:
+  plan:
+    name: Plan deployment
+    runs-on: ubuntu-latest
+    outputs:
+      has_changes: ${{ steps.plan.outputs.has_changes }}
+      terraform_version: ${{ steps.terraform-version.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Create GitHub App token
+        id: app-token
+        if: inputs.github_app_id != ''
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ inputs.github_app_id }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          owner: ${{ inputs.github_owner || github.repository_owner }}
+          permission-administration: write
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ inputs.terraform_version }}
+          terraform_wrapper: false
+
+      - name: Record Terraform version
+        id: terraform-version
+        run: echo "version=$(terraform version -json | jq -r '.terraform_version')" >> "$GITHUB_OUTPUT"
+
+      - name: Initialize Terraform
+        run: terraform init -input=false
+        working-directory: ${{ inputs.working_directory }}
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          TF_HTTP_PASSWORD: ${{ secrets.GITLAB_TF_TOKEN }}
+
+      - name: Validate Terraform
+        run: terraform validate
+        working-directory: ${{ inputs.working_directory }}
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          TF_HTTP_PASSWORD: ${{ secrets.GITLAB_TF_TOKEN }}
+
+      - name: Create production plan
+        id: plan
+        shell: bash
+        run: |
+          if terraform plan -input=false -detailed-exitcode -out=tfplan; then
+            echo "has_changes=false" >> "$GITHUB_OUTPUT"
+          else
+            status=$?
+            if [ "$status" -eq 2 ]; then
+              echo "has_changes=true" >> "$GITHUB_OUTPUT"
+            else
+              exit "$status"
+            fi
+          fi
+        working-directory: ${{ inputs.working_directory }}
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          TF_HTTP_PASSWORD: ${{ secrets.GITLAB_TF_TOKEN }}
+
+      - name: Show production plan
+        run: terraform show -no-color tfplan
+        working-directory: ${{ inputs.working_directory }}
+
+      - name: Upload production plan
+        if: steps.plan.outputs.has_changes == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: terraform-production-plan
+          path: ${{ inputs.working_directory }}/tfplan
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    name: Apply approved plan
+    needs: plan
+    if: needs.plan.outputs.has_changes == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.environment_name }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Create GitHub App token
+        id: app-token
+        if: inputs.github_app_id != ''
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ inputs.github_app_id }}
+          private-key: ${{ secrets.GH_APP_PRIVATE_KEY }}
+          owner: ${{ inputs.github_owner || github.repository_owner }}
+          permission-administration: write
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: ${{ needs.plan.outputs.terraform_version }}
+          terraform_wrapper: false
+
+      - name: Initialize Terraform
+        run: terraform init -input=false
+        working-directory: ${{ inputs.working_directory }}
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          TF_HTTP_PASSWORD: ${{ secrets.GITLAB_TF_TOKEN }}
+
+      - name: Download production plan
+        uses: actions/download-artifact@v4
+        with:
+          name: terraform-production-plan
+          path: ${{ inputs.working_directory }}
+
+      - name: Apply approved production plan
+        run: terraform apply -input=false -auto-approve tfplan
+        working-directory: ${{ inputs.working_directory }}
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          TF_HTTP_PASSWORD: ${{ secrets.GITLAB_TF_TOKEN }}

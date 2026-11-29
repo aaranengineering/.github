@@ -1,0 +1,26 @@
+name: Python Audit
+
+on:
+  pull_request:
+    paths:
+      - "**.py"
+      - "**/requirements*.txt"
+      - "**/pyproject.toml"
+  push:
+    branches:
+      - main
+    paths:
+      - "**.py"
+      - "**/requirements*.txt"
+      - "**/pyproject.toml"
+
+permissions:
+  contents: read
+
+jobs:
+  python-audit:
+    uses: aaranengineering/.github/.github/workflows/python-audit.yml@main
+    with:
+      python_version: "3.x"
+      source_directory: src
+      requirements_file: requirements.txt
