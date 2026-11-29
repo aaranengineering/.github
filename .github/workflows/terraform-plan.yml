@@ -100,7 +100,7 @@ jobs:
           TF_HTTP_PASSWORD: ${{ secrets.GITLAB_TF_TOKEN }}
 
       - name: Show Terraform plan
-        run: terraform show -no-color tfplan
+        run: terraform show tfplan
         working-directory: ${{ inputs.working_directory }}
 
       - name: Upload Terraform plan
