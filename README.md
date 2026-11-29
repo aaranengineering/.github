@@ -77,10 +77,11 @@ workflow to match the consuming repository.
 
 ## Checkov exceptions
 
-The [`.checkov.yml`](.checkov.yml) file is a starter config to copy to the root
-of a consuming repository. Add Checkov IDs under `skip-check` to disable those
-checks across that repository. This is a global exemption and does not record a
-reason in Checkov's results. For an exception limited to one Terraform
+The reusable Checkov workflow uses the [`.checkov.yml`](.checkov.yml) config
+from this shared repository, so consuming repositories do not need to copy it.
+Add Checkov IDs under `skip-check` to disable those checks across all
+repositories using the workflow. This is a global exemption and does not record
+a reason in Checkov's results. For an exception limited to one Terraform
 resource, prefer an inline comment with a reason:
 
 ```hcl

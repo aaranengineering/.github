@@ -8,11 +8,6 @@ on:
         required: false
         type: string
         default: .
-      config_file:
-        description: Checkov YAML configuration file in the caller repository.
-        required: false
-        type: string
-        default: .checkov.yml
 
 permissions:
   contents: read
@@ -25,10 +20,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Checkout shared Checkov config
+        uses: actions/checkout@v4
+        with:
+          repository: aaranengineering/.github
+          ref: main
+          path: checkov-config
+
       - name: Scan Terraform configuration
         uses: bridgecrewio/checkov-action@v12
         with:
           directory: ${{ inputs.working_directory }}
           framework: terraform
-          config_file: ${{ inputs.config_file }}
+          config_file: checkov-config/.checkov.yml
           soft_fail: false
