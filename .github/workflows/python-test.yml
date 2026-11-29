@@ -1,0 +1,48 @@
+name: Python Tests
+
+on:
+  workflow_call:
+    inputs:
+      python_version:
+        description: Python version to use.
+        required: false
+        type: string
+        default: "3.x"
+      requirements_file:
+        description: Requirements file installed before tests.
+        required: false
+        type: string
+        default: requirements.txt
+      tests_directory:
+        description: Directory containing pytest tests.
+        required: false
+        type: string
+        default: tests
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Python tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ inputs.python_version }}
+
+      - name: Install project dependencies and pytest
+        env:
+          REQUIREMENTS_FILE: ${{ inputs.requirements_file }}
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r "$REQUIREMENTS_FILE" pytest
+
+      - name: Run pytest
+        env:
+          TESTS_DIRECTORY: ${{ inputs.tests_directory }}
+        run: python -m pytest "$TESTS_DIRECTORY"

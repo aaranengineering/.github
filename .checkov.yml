@@ -1,0 +1,4 @@
+# These skips apply to every matching resource in the repository.
+# Prefer a resource-level comment when only one resource needs an exception:
+#   #checkov:skip=CKV_AWS_20:Explain why this exception is acceptable
+skip-check: []

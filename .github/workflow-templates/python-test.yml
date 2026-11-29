@@ -1,0 +1,26 @@
+name: Python Tests
+
+on:
+  pull_request:
+    paths:
+      - "**.py"
+      - "**/requirements*.txt"
+      - "**/pyproject.toml"
+  push:
+    branches:
+      - main
+    paths:
+      - "**.py"
+      - "**/requirements*.txt"
+      - "**/pyproject.toml"
+
+permissions:
+  contents: read
+
+jobs:
+  python-test:
+    uses: aaranengineering/.github/.github/workflows/python-test.yml@main
+    with:
+      python_version: "3.x"
+      requirements_file: requirements.txt
+      tests_directory: tests
