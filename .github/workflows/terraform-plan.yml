@@ -24,6 +24,9 @@ on:
         type: string
         default: ""
     secrets:
+      TF_API_TOKEN:
+        description: Optional API token for an HCP Terraform or Terraform Cloud backend.
+        required: false
       GITLAB_TF_TOKEN:
         description: Optional password for a GitLab HTTP Terraform backend.
         required: false
@@ -71,6 +74,7 @@ jobs:
         working-directory: ${{ inputs.working_directory }}
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          TF_TOKEN_app_terraform_io: ${{ secrets.TF_API_TOKEN }}
           TF_HTTP_PASSWORD: ${{ secrets.GITLAB_TF_TOKEN }}
 
       - name: Validate Terraform
@@ -78,6 +82,7 @@ jobs:
         working-directory: ${{ inputs.working_directory }}
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          TF_TOKEN_app_terraform_io: ${{ secrets.TF_API_TOKEN }}
           TF_HTTP_PASSWORD: ${{ secrets.GITLAB_TF_TOKEN }}
 
       - name: Create Terraform plan
@@ -97,6 +102,7 @@ jobs:
         working-directory: ${{ inputs.working_directory }}
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+          TF_TOKEN_app_terraform_io: ${{ secrets.TF_API_TOKEN }}
           TF_HTTP_PASSWORD: ${{ secrets.GITLAB_TF_TOKEN }}
 
       - name: Show Terraform plan
